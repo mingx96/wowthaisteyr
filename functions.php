@@ -28,7 +28,7 @@ require_once get_template_directory() . '/inc/ui.php';
 // 2. Enqueue Styles & Scripts
 function wowthai_enqueue_scripts() {
     $theme_uri = get_template_directory_uri();
-    $version = '1.5.7';
+    $version = '1.5.8';
 
     // Fonts & Base Styles
     wp_enqueue_style('wowthai-fonts', $theme_uri . '/assets/css/fonts.css', [], $version);
@@ -717,6 +717,7 @@ function wowthai_get_products_in_cat($term_id) {
 require_once get_template_directory() . '/inc/hours.php';
 require_once get_template_directory() . '/inc/pickup.php';
 require_once get_template_directory() . '/inc/hours-api.php';
+require_once get_template_directory() . '/inc/reservation-stops-api.php';
 require_once get_template_directory() . '/inc/menu-normalizer.php';
 require_once get_template_directory() . '/inc/homepage.php';
 

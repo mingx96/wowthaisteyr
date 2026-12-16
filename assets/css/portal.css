@@ -1954,3 +1954,18 @@ dialog.wto-modal::backdrop {
 .wto-hours-shell input:is([type=date], [type=time]) { color-scheme: dark; }
 
 .wto-lunch-days {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.wto-lunch-days label {display:flex;align-items:center;gap:8px;min-height:44px;padding:8px;border:1px solid var(--wto-line);border-radius:6px}.wto-hours-tabs {flex-wrap:wrap}.wto-hours-tabs button {flex:1 1 110px}
+
+/* Booking intake, independent of restaurant hours. */
+.wto-res-stop {flex:0 1 auto;margin:0;border:1px solid var(--wto-line);border-radius:8px;padding:0 8px;max-height:45vh;overflow:auto}
+.wto-res-stop summary {min-height:44px;padding:10px 0;font-size:13px;white-space:nowrap;cursor:pointer;font-weight:600;line-height:1.5}
+.wto-res-stop[open] {flex-basis:100%;order:1}
+.wto-res-stop-short {display:none}
+#wto-res-stop-badge {font-size:12px;font-weight:400;margin-left:8px;color:var(--wto-ink-muted)}
+.wto-res-stop[data-state=stopped] {border-color:var(--wto-gold)}
+.wto-res-stop-fields {display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding-block:8px}
+.wto-res-stop-fields label {display:flex;flex-direction:column;gap:5px;font-size:12px;min-width:0;flex:1 1 180px}
+.wto-res-stop-fields input,.wto-res-stop-fields select {min-height:44px;width:100%;min-width:0;padding:8px;color:var(--wto-ink);background:var(--wto-surface);border:1px solid var(--wto-line);border-radius:6px;color-scheme:dark;font:inherit}
+.wto-res-stop-fields button {min-height:44px}
+.wto-res-stop p {font-size:12px;line-height:1.5;margin:6px 0 10px}
+@media(max-width:480px) {.wto-res-stop-fields button {flex:1 1 100px}}
+@media(max-width:360px) {.wto-res-stop-label {display:none}.wto-res-stop-short {display:inline}#wto-res-stop-badge {font-size:11px;margin-left:4px}}

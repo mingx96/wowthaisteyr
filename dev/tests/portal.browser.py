@@ -28,13 +28,31 @@ try:
       flags={'open':False,'fail':False,'archive_empty':False,'note':'','posts':0,'new_ids':[],'daily_note':'','daily_fail':False,'res_status':'pending','mixed_res':False,'hours_posts':[],'hours_revision':'r1','can_edit':True,'hours_fail':False,'save_status':200,'save_hold':False,'held_save':None,'summary_reads':0,'conflicts':True,'preview_hold':False,'held_preview':None,'slots':['12:00','12:30'],'zero_counts':False}
       page.add_init_script('''window.chimes=0; window.AudioContext=class { constructor(){this.state='running';this.currentTime=0;this.destination={};} createOscillator(){return {type:'',frequency:{setValueAtTime(){}},connect(){},start(){window.chimes++},stop(){}}} createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}} };''')
       errors=[]
-      flags.update(slots_hold=False, held_slots=[], slots_status=200)
+      flags.update(slots_hold=False, held_slots=[], slots_status=200,stop_scopes={},stop_versions={},stop_writes=[],stop_reads=0,stop_can_edit=True,stop_status=200,stop_hold_get=False,stop_held_get=[],stop_hold_save=False,stop_held_save=None)
       page.on('pageerror',lambda error: errors.append(str(error)))
       def route(r):
         from urllib.parse import urlparse,parse_qs
         path=r.request.url; query=parse_qs(urlparse(path).query)
         current=int(query.get('page',[1])[0])
         if r.request.method!='GET' and '/wowthai-hours/v1/' not in path: flags['posts']+=1
+        if '/wowthai-hours/v1/reservation-stop' in path:
+          assert r.request.headers.get('x-wp-nonce')=='fixture-only'
+          day=query.get('date',[''])[0] if r.request.method=='GET' else r.request.post_data_json['date']
+          data={'date':day,'scope':flags['stop_scopes'].get(day,'open'),'revision':str(flags['stop_versions'].get(day,0)),'timezone':'Europe/Vienna','can_edit':flags['stop_can_edit']}
+          if r.request.method=='GET':
+            flags['stop_reads']+=1
+            if flags['stop_hold_get']:
+              flags['stop_held_get'].append((r,data)); return
+          else:
+            body=r.request.post_data_json; flags['stop_writes'].append(body)
+            if flags['stop_status']!=200:
+              r.fulfill(status=flags['stop_status'],content_type='application/json',body=json.dumps({'message':'Fixture stop error'})); return
+            assert body['revision']==data['revision']
+            flags['stop_scopes'][day]=body['scope']; flags['stop_versions'][day]=flags['stop_versions'].get(day,0)+1
+            data.update(scope=body['scope'],revision=str(flags['stop_versions'][day]))
+            if flags['stop_hold_save']:
+              flags['stop_held_save']=(r,data); return
+          r.fulfill(content_type='application/json',body=json.dumps(data)); return
         if '/wowthai-hours/v1/schedule' in path:
           assert r.request.headers.get('x-wp-nonce')=='fixture-only', 'schedule requests require the actual REST nonce header'
           schedule={'lunch':{'days':[1,2,3,4,5],'range':['11:00','14:30']},'weekly':{str(i):([['11:00','14:00']] if i!=1 else []) for i in range(1,8)},'exceptions':{'2026-10-24':{'closed':True,'reason':'Fixture closure'},'2026-10-25':{'closed':False,'ranges':[['12:00','15:00']],'reason':'Fixture custom'}},'revision':flags['hours_revision'],'can_edit':flags['can_edit'],'timezone':'Europe/Vienna'}
@@ -57,7 +75,7 @@ try:
               flags['hours_revision']='r'+str(len(flags['hours_posts'])); data={**schedule,'revision':flags['hours_revision']}
           r.fulfill(status=200,content_type='application/json',body=json.dumps(data)); return
         if '/wowthai-hours/v1/availability' in path:
-          data={'date':query.get('date',['2026-10-19'])[0],'ranges':[['11:00','14:00']],'reservation_slots':flags['slots'],'pickup_slots':['12:15']}
+          data={'date':query.get('date',['2026-10-19'])[0],'ranges':[['11:00','14:00']],'reservation_slots':flags['slots'],'reservation_message':flags.get('reservation_message',''),'pickup_slots':['12:15']}
           if flags['slots_hold']:
             flags['held_slots'].append((r,data)); return
           if flags['slots_status']!=200:
@@ -165,6 +183,56 @@ try:
       if width <= 768:
         assert all(button.bounding_box()['height'] >= 44 for button in views.get_by_role('button').all()), 'reservation view buttons must remain touch-sized'
         assert all(button.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1') for button in views.get_by_role('button').all()), 'reservation view labels must fit their buttons'
+      # Day-specific intake is editable by operational staff without changing bookings.
+      stop=page.locator('#wto-res-stop')
+      stop.locator('summary').focus(); page.keyboard.press('Enter')
+      expect(page.locator('#wto-res-stop-status')).to_contain_text('Aktuell')
+      for target in ['summary','input','select','button']:
+        assert all(el.bounding_box()['height']>=44 for el in stop.locator(target).all()), 'intake controls must remain touch-sized'
+      page.locator('#wto-res-stop-date').fill('2026-10-24')
+      expect(page.locator('#wto-res-stop-badge')).to_have_attribute('title','24.10.2026 · Anfragen möglich')
+      page.locator('#wto-res-stop-scope').select_option('all')
+      assert flags['stop_writes']==[], 'changing a select never saves implicitly'
+      flags['stop_hold_save']=True
+      page.locator('#wto-res-stop-save').click()
+      expect(page.locator('#wto-res-stop-save')).to_be_disabled()
+      expect(page.locator('#wto-res-stop-date')).to_be_disabled()
+      page.wait_for_function("document.getElementById('wto-res-stop-status').textContent.includes('gespeichert')")
+      page.locator('#wto-res-stop-save').dispatch_event('click')
+      assert len(flags['stop_writes'])==1
+      held,data=flags['stop_held_save'];held.fulfill(content_type='application/json',body=json.dumps(data));flags['stop_hold_save']=False
+      expect(page.locator('#wto-res-stop-status')).to_contain_text('Gespeichert')
+      expect(stop).to_have_attribute('data-state','stopped')
+      for choice in ['lunch','dinner','open']:
+        page.locator('#wto-res-stop-scope').select_option(choice)
+        page.locator('#wto-res-stop-save').click()
+        expect(page.locator('#wto-res-stop-status')).to_contain_text('Gespeichert')
+        assert flags['stop_writes'][-1]['date']=='2026-10-24' and flags['stop_writes'][-1]['scope']==choice
+      flags['stop_status']=409
+      page.locator('#wto-res-stop-scope').select_option('all');page.locator('#wto-res-stop-save').click()
+      expect(page.locator('#wto-res-stop-status')).to_contain_text('inzwischen geändert')
+      expect(page.locator('#wto-res-stop-save')).to_be_disabled()
+      flags['stop_status']=200;page.locator('#wto-res-stop-reload').click()
+      expect(page.locator('#wto-res-stop-status')).to_contain_text('Aktuell')
+      flags['stop_status']=503
+      page.locator('#wto-res-stop-scope').select_option('lunch');page.locator('#wto-res-stop-save').click()
+      expect(page.locator('#wto-res-stop-status')).to_contain_text('Auswahl bleibt erhalten')
+      expect(page.locator('#wto-res-stop-scope')).to_have_value('lunch')
+      flags['stop_status']=200
+      # An earlier GET cannot replace another selected date's state.
+      flags['stop_hold_get']=True
+      page.locator('#wto-res-stop-date').fill('2026-10-25')
+      expect(page.locator('#wto-res-stop-save')).to_be_disabled()
+      flags['stop_hold_get']=False
+      page.locator('#wto-res-stop-date').fill('2026-10-26')
+      expect(page.locator('#wto-res-stop-badge')).to_have_attribute('title','26.10.2026 · Anfragen möglich')
+      for held,data in flags['stop_held_get']: held.fulfill(content_type='application/json',body=json.dumps(data))
+      expect(page.locator('#wto-res-stop-date')).to_have_value('2026-10-26')
+      expect(page.locator('#wto-res-stop-badge')).to_have_attribute('title','26.10.2026 · Anfragen möglich')
+      folder=Path(os.environ.get('PORTAL_TEST_ARTIFACTS',str(Path(tempfile.gettempdir())/'wowthai-portal-artifacts')));folder.mkdir(parents=True,exist_ok=True)
+      page.screenshot(path=str(folder/f'reservation-stop-{width}.png'))
+      assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
+      stop.locator('summary').click()
       # The form must open while availability is pending, with writes disabled.
       flags['slots_hold']=True
       page.locator('#wto-btn-new-reservation').click()
@@ -196,12 +264,13 @@ try:
       page.evaluate("document.dispatchEvent(new CustomEvent('wowthai:hours-saved'))")
       expect(phone.locator('[name="time"]')).to_have_value('12:30')
       expect(phone.locator('[name="name"]')).to_have_value('Synthetic phone guest')
-      flags['slots']=[]
-      page.evaluate("document.dispatchEvent(new CustomEvent('wowthai:hours-saved'))")
+      flags['slots']=[]; flags['reservation_message']='Für diesen Tag werden keine weiteren Reservierungen angenommen.'
+      page.evaluate("document.dispatchEvent(new CustomEvent('wowthai:reservation-stops-saved'))")
       expect(phone.locator('[name="time"]')).to_be_disabled()
+      expect(phone.locator('[name="time"]')).to_contain_text('keine weiteren Reservierungen')
       expect(phone.locator('[type="submit"]')).to_be_disabled()
-      flags['slots']=['12:00','12:30']
-      page.evaluate("document.dispatchEvent(new CustomEvent('wowthai:hours-saved'))")
+      flags['slots']=['12:00','12:30']; flags['reservation_message']=''
+      page.evaluate("document.dispatchEvent(new CustomEvent('wowthai:reservation-stops-saved'))")
       expect(phone.locator('[name="time"]')).to_be_enabled()
       page.locator('#wto-dialog-new-res .wto-btn-close').click()
       if width <= 768:
@@ -566,11 +635,12 @@ try:
       expect(page.locator('#wto-hours-lunch-fields')).to_have_attribute('disabled','')
       expect(page.locator('#wto-hours-save')).not_to_be_visible()
       assert flags['posts']==0, 'only synthetic hours writes are allowed; no order/booking mutation'
-      before=len(flags['hours_posts']); reads=flags['summary_reads']
+      before=len(flags['hours_posts']); reads=flags['summary_reads']; stop_reads=flags['stop_reads']
       page.goto(f'http://127.0.0.1:{server.server_port}/fixture-anonymous?view=hours')
       expect(page.locator('#wto-portal-login-form')).to_be_visible()
       expect(page.locator('#wto-portal-app')).to_have_count(0)
       assert len(flags['hours_posts'])==before and flags['summary_reads']==reads, 'login must not initialize staff API reads/writes'
+      assert flags['stop_reads']==stop_reads, 'login never reads stop settings'
       assert not errors, errors
       print(f'PASS: {width}px archive/pagination/readonly, booking dates/filter/counts/focus/scroll, daily details/refunds, polling/open/failure/recovery; hours permissions/preview/conflicts/409/500/inflight/legacy')
       page.close()

@@ -16,6 +16,8 @@ const WOWTHAI_MITTAGSMENU_RANGE           = ['11:00', '14:30'];
 const WOWTHAI_ENFORCE_MITTAGSMENU_HOURS   = true;
 const WOWTHAI_LAST_RESERVATION_OFFSET_MIN = 30; // Letzte Reservierung 30 Min. vor Küchenschluss
 
+require_once __DIR__ . '/reservation-stops.php';
+
 /** Validate one same-day lunch window; an empty day list disables the menu. */
 function wowthai_lunch_validate($value) {
     if (!is_array($value) || !isset($value['days'], $value['range']) || !is_array($value['days']) || array_values($value['days']) !== $value['days']) return new WP_Error('lunch_invalid', 'Bitte gültige Mittagsmenü-Tage und Zeiten wählen.');
@@ -534,7 +536,9 @@ function wowthai_reservation_slots(DateTimeImmutable $date, ?DateTimeImmutable $
         }
     }
 
-    return array_values(array_unique($slots));
+    $stops = wowthai_reservation_stops_config();
+    if (!is_array($stops)) return [];
+    return array_values(array_filter(array_unique($slots), static fn($hm)=>!wowthai_reservation_stop_blocks($date,$hm,$stops)));
 }
 
 /**

@@ -10,9 +10,10 @@ if (!defined('ABSPATH')) {
 }
 
 $theme_uri = get_template_directory_uri();
-$version = '1.5.1';
+$version = '1.5.8';
 // A release number can already be cached before an asynchronous deployment finishes.
 $portal_js_version = $version . '-' . substr(hash_file('sha256', get_template_directory() . '/assets/js/portal.js'), 0, 12);
+$reservation_stops_version = $version . '-' . substr(hash_file('sha256', get_template_directory() . '/assets/js/reservation-stops.js'), 0, 12);
 $portal_hours_version = $version . '-' . substr(hash_file('sha256', get_template_directory() . '/assets/js/portal-hours.js'), 0, 12);
 $portal_css_version = $version . '-' . substr(hash_file('sha256', get_template_directory() . '/assets/css/portal.css'), 0, 12);
 
@@ -340,6 +341,22 @@ $is_open      = function_exists('wowthai_is_open') ? wowthai_is_open() : null;
           </div>
 
           <p id="wto-res-scope" class="wto-data-status" role="status"></p>
+          <details id="wto-res-stop" class="wto-res-stop">
+            <summary><span class="wto-res-stop-label">Annahmestopp</span><span class="wto-res-stop-short">Stopp</span> <span id="wto-res-stop-badge">…</span></summary>
+            <div class="wto-res-stop-fields">
+              <label>Datum<input type="date" id="wto-res-stop-date" required></label>
+              <label>Neue Anfragen<select id="wto-res-stop-scope" disabled>
+                <option value="open">Anfragen zulassen</option>
+                <option value="all">Ganztägig stoppen</option>
+                <option value="lunch">Mittag stoppen (vor 16 Uhr)</option>
+                <option value="dinner">Abend stoppen (ab 16 Uhr)</option>
+              </select></label>
+              <button type="button" id="wto-res-stop-save" class="wto-btn btn-primary" disabled>Übernehmen</button>
+              <button type="button" id="wto-res-stop-reload" class="wto-btn btn-secondary">Neu laden</button>
+            </div>
+            <p>Nur neue Reservierungen. Bestehende Reservierungen, Küche und Bestellungen bleiben unverändert.</p>
+            <p id="wto-res-stop-status" role="status" aria-atomic="true"></p>
+          </details>
           <div class="wto-res-kpis">
             <span class="wto-kpi-item"><span class="wto-kpi-label">Res.</span> <strong id="wto-kpi-res-total">—</strong></span>
             <span class="wto-kpi-item">Gäste <strong id="wto-kpi-res-guests">—</strong></span>
@@ -348,8 +365,6 @@ $is_open      = function_exists('wowthai_is_open') ? wowthai_is_open() : null;
             </button>
           </div>
         </div>
-
-
 
         <div id="wto-res-list" class="wto-res-scroll" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto;">
           <p class="wto-empty-col">Lade Reservierungen …</p>
@@ -545,6 +560,7 @@ window.wtoPortalConfig = {
 <script src="<?php echo esc_url($theme_uri . '/assets/js/portal.js?v=' . $portal_js_version); ?>"></script>
 
 <script src="<?php echo esc_url($theme_uri . '/assets/js/portal-hours.js?v=' . $portal_hours_version); ?>"></script>
+<script src="<?php echo esc_url($theme_uri . '/assets/js/reservation-stops.js?v=' . $reservation_stops_version); ?>"></script>
 
 </body>
 </html>

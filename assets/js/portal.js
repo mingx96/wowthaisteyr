@@ -1024,6 +1024,11 @@ function initPortal(cfg) {
     dialog.showModal();
   }
 
+  document.addEventListener('wowthai:reservation-stops-saved', () => {
+    const dialog = document.getElementById('wto-dialog-new-res');
+    if (dialog?.open && dialog.wtoRefreshSlots) dialog.wtoRefreshSlots();
+  });
+
   // --- Modal for New Phone/Walk-in Reservation ---
   function openNewReservationModal() {
     const dialog = document.getElementById('wto-dialog-new-res');
@@ -1048,7 +1053,7 @@ function initPortal(cfg) {
         if (!response.ok) throw new Error('Zeiten nicht verfügbar');
         const slots = slotsData.reservation_slots || [];
         if (slots.length === 0) {
-          timeSelect.innerHTML = '<option value="">Keine Termine (Ruhetag / Geschlossen)</option>';
+          timeSelect.innerHTML = `<option value="">${esc(slotsData.reservation_message || 'Keine Reservierungszeiten verfügbar')}</option>`;
         } else {
           timeSelect.innerHTML = slots.map(s => `<option value="${esc(s)}">${esc(s)} Uhr</option>`).join('');
           if (slots.includes(selectedTime)) timeSelect.value = selectedTime;
