@@ -136,7 +136,7 @@
           selectedTime = times.value;
           const sushiHint = document.getElementById('res_sushi_monday_hint');
           if (sushiHint) sushiHint.style.display = new Date(`${date}T12:00:00Z`).getUTCDay() === 1 ? 'block' : 'none';
-          bookingState(data.reservation_slots.length ? '' : 'Keine Reservierungszeiten an diesem Tag verfügbar.', !data.reservation_slots.length);
+          bookingState(data.reservation_message || (data.reservation_slots.length ? '' : 'Keine Reservierungszeiten an diesem Tag verfügbar.'), !data.reservation_slots.length);
         }
         if (revision !== data.revision) {
           revision = data.revision;

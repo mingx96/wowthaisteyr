@@ -54,6 +54,7 @@ function wowthai_res_error_message(string $code): string {
         'email'   => 'Bitte geben Sie eine gültige E-Mail-Adresse ein.',
         'date'    => 'Bitte wählen Sie ein gültiges Reservierungsdatum (ab heute bis maximal 90 Tage im Voraus).',
         'closed'  => 'Am gewählten Tag ist unser Restaurant geschlossen. Bitte wählen Sie einen anderen Tag.',
+        'stopped' => 'Für den gewählten Zeitraum werden keine weiteren Reservierungen angenommen. Bitte wählen Sie einen anderen Tag oder eine andere verfügbare Uhrzeit.',
         'slot'    => 'Die gewählte Uhrzeit liegt außerhalb unserer Reservierungszeiten oder ist bereits verstrichen. Bitte wählen Sie eine gültige Uhrzeit.',
         'party'   => 'Für Gruppen über 12 Personen bitten wir um direkte telefonische Reservierung unter +43 7252 74973.',
         'save'    => 'Fehler beim Speichern der Anfrage. Bitte versuchen Sie es erneut oder rufen Sie uns direkt an.',
@@ -126,6 +127,9 @@ function wowthai_handle_reservation_post(): void {
     }
     if (wowthai_get_special_closed_day($date_obj) !== null) {
         wowthai_res_redirect_error('closed');
+    }
+    if (wowthai_reservation_stop_blocks($date_obj, $time)) {
+        wowthai_res_redirect_error('stopped');
     }
     $valid_slots = wowthai_reservation_slots($date_obj, $now);
     if (!in_array($time, $valid_slots, true)) {

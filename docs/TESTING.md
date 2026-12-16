@@ -131,7 +131,7 @@ always-visible labeled queue buttons/counts, fixed Menü label, right-aligned
 viewport-bounded popup, keyboard Enter/Tab/Escape and outside dismissal,
 orders-only board/archive toolbar, retained counts on failed polling and
 contextual atomic count announcements. On the 320×667 screen the persistent
-navigation leaves at least 66% of the viewport for the reservation list; other
+navigation leaves at least 62% of the viewport for the reservation list; other
 sizes retain the 70% minimum. Screenshot artifacts include the hours view.
 
 Schedule checks cover lazy load, nonce headers, closed days and multiple weekly
@@ -195,3 +195,36 @@ staff runtime behavior.
 `portal.browser.py` covers the lunch tab, selected weekdays and times, exact preview/PUT payloads, invalid windows without an API request, shared inflight protection and readonly fieldsets across the existing five viewports. Public availability hydrates both lunch notes in cached menu HTML; server checkout remains authoritative. No saved lunch option means the existing Mo–Fr default; an empty day list explicitly disables lunch.
 
 The Homepage/menu browser fixture also renders a disabled lunch category. It asserts hidden regular/M4 selectors, independent M4 availability, focus-triggered rehydration and zero cart writes from hidden controls. Day-level eligibility keeps weekday preorders available outside current serving hours; kitchen closures or non-serving days lock selection.
+
+
+## Reservation intake controls (1.5.8)
+
+`php dev/tests/reservation-stops.test.php` runs in G5. Its synthetic WordPress
+boundaries cover no option seeding, per-date revisions and independent writers,
+permission/nonce/date/scope rejection, lock/write failures, all-day and 16:00
+partial boundaries, public slots/notices, unchanged kitchen/pickup/schema,
+Operations create interception and the real guest handler rejecting a stale
+form before insert. It performs no real database or transaction writes.
+
+The actual-template `portal.browser.py` suite exercises explicit saves, all four
+states, in-flight disabled controls/double-submit protection, stale 409 reload,
+503 draft retention and late-date response rejection at 320/390/768/1440px and
+landscape. The collapsed editor shares the existing toolbar to preserve list
+space. Public hours browser coverage checks the booking-only notice, empty slots,
+retained guest input and reopening while the kitchen remains open. Browser API
+responses are synthetic and do not prove authenticated production operation.
+
+`wp eval-file /path/to/theme/dev/tests/reservation-stops.integration.php` is an
+opt-in, destructive **disposable-database** test. It refuses to run without
+WP-CLI, `WOWTHAI_PORTAL_TEST === true`, exact `http://fixture.invalid`, outbound
+HTTP blocking and mail suppression. Use isolated WordPress without WooCommerce
+or Operations installed; it loads the real theme hours/intake handlers and
+registers explicitly synthetic Operations-shaped create/status callbacks.
+Its 38 real core REST/SQL assertions cover capability separation, nonce denial,
+option persistence/readback, stale writers, a second SQL connection holding the
+lock, failed writes, slot/public projections, stale guest POST, blocked create
+before callback, and preserved existing booking/status transitions. It restores
+options and deletes its synthetic users/bookings. This proves core hook and
+storage behavior, not compatibility with the production Operations plugin's
+complete implementation, email delivery or live staff acceptance. Never run
+this command on the restaurant database or import production data.

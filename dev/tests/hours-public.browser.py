@@ -29,7 +29,7 @@ try:
         assert r.request.method=='GET'
         assert 'no-cache' in r.request.headers.get('cache-control','') or 'no-store' in r.request.headers.get('cache-control','')
         if state['failure']:r.fulfill(status=503,content_type='application/json',body='{}');return
-        data=payload(day,state['slots'],state['revision'])
+        data=payload(day,state['slots'],state['revision']);data['reservation_message']=state.get('reservation_message','')
         if not state['closed']:data['opening_status']={'is_open':True,'status_type':'open','status_label':'Jetzt geöffnet','status_detail':'Fixture reopened'}
         r.fulfill(content_type='application/json',body=json.dumps(data))
       page.route('**/api/availability?**',route)
@@ -81,6 +81,16 @@ try:
       page.evaluate('document.getElementById("cart-root").innerHTML="<div id=cart-overlay></div>"')
       state['revision']='three';page.evaluate('window.dispatchEvent(new Event("focus"))');page.wait_for_function('document.querySelector("#res_time").value==="13:00"')
       page.wait_for_timeout(100);assert state['ajax']>=1
+      state['reservation_message']='Für diesen Tag werden keine weiteren Reservierungen angenommen.'
+      state['slots']=[]
+      page.evaluate('window.dispatchEvent(new Event("focus"))')
+      expect(page.locator('#res_availability_status')).to_contain_text('keine weiteren Reservierungen')
+      expect(page.locator('.booking-submit button')).to_be_disabled()
+      expect(page.locator('.special-closed-banner')).not_to_be_visible()
+      expect(page.locator('#res_name')).to_have_value('Fixture kept input')
+      state['reservation_message']='';state['slots']=['13:00']
+      page.evaluate('window.dispatchEvent(new Event("focus"))')
+      expect(page.locator('.booking-submit button')).to_be_enabled()
       assert not errors,errors
       page.goto(f'http://127.0.0.1:{server.server_port}/home')
       expect(page.locator('[data-wowthai-hours-rows]').first).to_contain_text('12:00 – 15:00')

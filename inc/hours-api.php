@@ -35,7 +35,7 @@ function wowthai_hours_api_date($value) {
 
 /** Hash raw canonical options, including absent vs saved default. Reads never seed. */
 function wowthai_hours_api_revision(): string {
-    return hash('sha256', wp_json_encode([get_option('wowthai_weekly_hours', null), get_option('wowthai_special_days', []), get_option('wowthai_lunch_service', null)]));
+    return hash('sha256', wp_json_encode([get_option('wowthai_weekly_hours', null), get_option('wowthai_special_days', []), get_option('wowthai_lunch_service', null), get_option('wowthai_reservation_stops', [])]));
 }
 
 function wowthai_hours_api_schedule() {
@@ -58,6 +58,7 @@ function wowthai_hours_api_for_date(DateTimeImmutable $date, array $weekly, arra
     $lunch_day = wowthai_lunch_available_on_date($date,$lunch,$weekly,$exceptions);
     return ['lunch_available_on_date'=>$lunch_day, 'm4_available_on_date'=>$lunch_day && in_array((int)$date->format('N'),WOWTHAI_MITTAGSMENU_M4_DAYS,true), 'lunch_slots'=>$lunch_slots, 'mittags_note'=>wowthai_lunch_note($lunch), 'mittags_m4_note'=>wowthai_lunch_note($lunch,true), 'date' => $date->format('Y-m-d'), 'timezone' => 'Europe/Vienna',
         'ranges' => wowthai_hours_ranges_for_config($date, $weekly, $exceptions),
+        'reservation_message' => wowthai_reservation_stop_message($date),
         'reservation_slots' => wowthai_reservation_slots($date, $now, $weekly, $exceptions),
         'pickup_slots' => $pickup,
         'display_rows' => wowthai_hours_grouped_rows($weekly), 'opening_status' => wowthai_compute_opening_status($now, $weekly, $exceptions), 'revision' => $revision,
@@ -209,7 +210,7 @@ function wowthai_hours_api_lock_name(): string {
 }
 
 function wowthai_hours_api_refresh_options(): void {
-    foreach (['wowthai_weekly_hours','wowthai_special_days','wowthai_lunch_service','alloptions','notoptions'] as $key) wp_cache_delete($key, 'options');
+    foreach (['wowthai_weekly_hours','wowthai_special_days','wowthai_lunch_service','wowthai_reservation_stops','alloptions','notoptions'] as $key) wp_cache_delete($key, 'options');
 }
 
 function wowthai_hours_api_save($request, string $kind) {

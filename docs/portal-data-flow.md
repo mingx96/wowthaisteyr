@@ -12,6 +12,7 @@ refreshes a view; it does not synchronize databases.
 | Reservation writes | Installed Operations reservations API; private `tischanfrage` posts and `_res_*` metadata | Same ID/version returned on reread; transitions are defined by the installed plugin. An arrived reservation has no reverse action in the inspected version. |
 | Kitchen pacing | Operations prep endpoint and canonical theme option | Invalid choices rejected; kitchen availability comes from the shared Vienna schedule. |
 | Service schedule | Theme `wowthai-hours/v1`; `wowthai_weekly_hours` and `wowthai_special_days` options | `inc/hours.php` resolves weekly hours plus replacing date exceptions; no configuration is seeded merely by deploying code. |
+| Booking intake | Theme `wowthai-hours/v1/reservation-stop`; `wowthai_reservation_stops` option | Date-specific all-day / lunch / dinner stop, independent from kitchen hours. Operational staff can change intake; existing bookings remain intact. |
 | Daily totals | WooCommerce order values and refunds, grouped by currency | Minor-unit totals reconcile with all detail pages. Order value is not cash received. |
 
 The read adapter reuses Operations serializers/version tokens. It adds a
@@ -82,3 +83,42 @@ Business OS audit priorities remain in the existing private project tracker.
 ## Mittagsmenü configuration
 
 `wowthai_lunch_service` stores `{days: [ISO weekdays], range: [HH:MM, HH:MM]}` independently of restaurant opening hours. `/schedule/lunch` reuses the manager-only nonce/revision/lock/signed-preview save path. Revisions bind all three schedule options. Preview lists all active orders conservatively for acknowledgement; bookings and transaction data are never changed. Lunch/M4 slots intersect the effective kitchen schedule and date exceptions. M4 additionally retains Tuesday–Friday. Reads/deployments never seed the option.
+
+
+## Staff booking intake (1.5.8)
+
+In Reservierungen, open **Annahmestopp**, choose a date (today through 90 days
+in Europe/Vienna), select the desired state and press **Übernehmen**. The
+separate date field also works from Anfragen/Alle. “Anfragen zulassen” removes
+that date's stop and restores its effective kitchen-based booking slots; it
+cannot open a closed kitchen day. Mittag means before 16:00, Abend from 16:00,
+matching the existing operational filters. A compact date + Aus/Aktiv badge represents
+the stored state, with the full date and scope in its accessible label/title.
+The selected date and full state are visible when the editor is expanded.
+
+Staff with `edit_shop_orders`, `manage_woocommerce` or `manage_options` may read
+and change this setting. That does not grant kitchen-schedule write permission.
+GET never seeds `wowthai_reservation_stops`. PUT requires a REST nonce, validated
+date/scope, and the per-date state revision returned by GET. The shared
+site-scoped SQL advisory lock serializes option writers; caches are refreshed
+and the written option is read back. Same-date stale writers get 409 and must
+reload; independent dates preserve one another. Corrupt configuration fails
+closed for booking intake and is reported to staff, without closing ordering.
+
+The shared reservation-slot resolver filters stopped times. Public availability
+adds only a generic `reservation_message`, while opening status, pickup slots,
+weekly display and Schema.org remain based on kitchen hours. The public form
+and phone form reload slots; the guest POST handler and the exact Operations
+POST `/wowthai-operations/v1/reservations` route recheck the selected service
+date/time on the server. The `rest_dispatch_request` guard runs after the original route permission
+check, immediately
+before the plugin create callback; it does not replace the Operations plugin.
+Existing reservation status routes and emails are unchanged. A transaction
+already admitted before the stop may still finish; the theme does not lock the
+plugin's entire transaction. No existing booking is modified or cancelled.
+
+Saving emits the existing public cache-invalidation hook and refreshes an open
+phone form. Public no-store availability rehydrates cached pages. These hooks
+do not establish that every WordPress.com CDN edge was purged. Release checks
+must inspect actual rendered assets/API separately from the artifact workflow;
+never create a synthetic production stop or booking just to test deployment.
